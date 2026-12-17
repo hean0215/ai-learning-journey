@@ -1,0 +1,6 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+chat_history.json
+weather_report.txt

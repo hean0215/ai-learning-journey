@@ -1,0 +1,3 @@
+python is great python is fun
+learning python is easy python is great
+hello python hello world python

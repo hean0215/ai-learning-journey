@@ -1,0 +1,5 @@
+python: 6
+is: 4
+hello: 2
+great: 2
+world: 1
