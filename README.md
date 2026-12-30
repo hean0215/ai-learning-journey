@@ -12,6 +12,7 @@ AI 应用工程师的学习代码仓库。记录了从 Python 语法起步，到
 | Week 1 | 词频统计 | 文件读写、字符串处理、字典计数、排序 | `week1/day5.py` |
 | Week 2 | 天气查询 | HTTP 请求、JSON 解析、异常处理、循环输入 | `week2/day10.py` |
 | Week 3 | 命令行多轮对话机器人 | 大模型 API、多轮对话、流式输出、历史持久化、token 统计 | `week3/day16.py` |
+| Week 5-6 | 公司制度知识库问答（RAG） | 中文向量化、ChromaDB 检索、切分调优、答案溯源、CLI 交互与异常兜底 | `week6/day28.py` |
 
 ## 项目详情
 
@@ -38,11 +39,22 @@ AI 应用工程师的学习代码仓库。记录了从 Python 语法起步，到
 2. **流式输出**：`stream=True` + SSE 逐块返回，逐字打印，体验接近 ChatGPT。
 3. **历史持久化**：`chat_history.json` 存读对话历史，关掉程序再开接着聊。
 4. **token 统计与异常兜底**：每轮打印输入/输出 token 消耗；401/402/429 等异常分层处理，失败时撤回提问不污染历史。
+### 4. 公司制度知识库问答（RAG，Week 5-6）
+
+把 50 份模拟制度/运维文档切块（200 字 / 重叠 40 字，共 110 块）存入 ChromaDB，用本地中文模型 bge-small-zh-v1.5 做 512 维向量化；提问时检索 top3 拼进 prompt，让 DeepSeek 只根据资料回答，并按编号核对引用出处；资料里没有就回答「知识库中未收录」。
+
+- 知识点：本地 embedding（tokenizer + onnxruntime 推理 + CLS 池化 + 归一化）、ChromaDB 建库与检索、切分策略对照实验（12 题评测集）、`chunk_id` 溯源与代码核对引用、`while True` 交互与分层异常兜底
+- 评测：长文档整篇 top1 5/12，切 200/40 后 top1 9/12、top3 12/12；短文档 200/40 与整篇持平（11/12、12/12）
+- 运行：`python week6/day27.py` 建库 → `python week6/day28.py` 问答
+- 详细文档：[week6/README.md](week6/README.md)
 
 - 知识点：`requests.post()` + `headers` 鉴权、`json=` 请求体、三种 role（system/user/assistant）、SSE 解析、`json.dump/load`、环境变量读取密钥
 - 运行：见下方"快速开始"
 
 ## 快速开始
+### 4. 运行 RAG 知识库问答（Week 5-6）
+
+RAG 项目额外依赖 chromadb、numpy、onnxruntime、tokenizers（注意 `<1`），并需下载本地向量模型 bge-small-zh-v1.5（约 24 MB）。完整步骤、预期输出与常见问题见 [week6/README.md](week6/README.md)。
 
 ### 环境要求
 
@@ -110,6 +122,15 @@ python-learning/
 │   ├── day14.py            # temperature 与流式输出
 │   ├── day15.py            # 历史持久化
 │   └── day16.py            # 整合版入口（推荐运行）
+├── week5/                  # RAG：语料、本地模型、向量化与最小版本
+│   ├── corpus/             # 50 份模拟制度文档
+│   ├── models/             # bge-small-zh-v1.5（不入库）
+│   └── day25.py            # 手动向量化 + Chroma 检索 + 问答
+├── week6/                  # RAG 优化定稿：切分实验、溯源、CLI（项目一）
+│   ├── day27.py            # 建库 + 引用溯源
+│   ├── day28.py            # 命令行交互（推荐入口）
+│   ├── 切分实验记录.md
+│   └── README.md           # 项目一完整说明
 ```
 
 ## 技术要点
@@ -120,7 +141,10 @@ python-learning/
 - **流式输出**：服务器以 SSE 逐块返回，增量内容在 `choices[0].delta.content`；配合 `stream_options={"include_usage": True}` 在最后一块读 token 统计
 - **temperature 在思考模式下不生效**：`deepseek-flash` 默认思考模式，实验时需加 `reasoning_effort: none`
 - **密钥安全**：明文 Key 不进代码、不进仓库，用环境变量 + `.gitignore` 双重保护
-
+- **RAG 全链路**：切分 → 向量化入库 → 检索 top3 → 拼 prompt → 生成；前四步是本地程序（含本地 embedding 模型），只有生成调用 DeepSeek
+- **换 embedding 模型后旧库作废**：维度与向量空间都变了（384 → 512 维），必须用新模型重算全部向量重建库；一个库只配一个模型
+- **答案溯源**：`chunk_id` 入库时固定（`文件名#块号`），prompt 里的 `[i]` 是本次检索排名；引用清单由代码按 `f"[{i}]" in answer` 核对生成，不靠模型自己写来源
+- **切分不是越碎越好**：长文档必须切（否则被 512 token 截断），加重叠能提升命中；命中最高的参数不一定平均距离最小，要看命中率
 ## 安全说明
 
 本项目**不包含任何明文 API Key**。所有密钥通过环境变量 `DEEPSEEK_API_KEY` 提供。如果你在别处泄露过 Key，请到 DeepSeek 平台作废并重建。

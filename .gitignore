@@ -4,3 +4,8 @@ __pycache__/
 *.pyc
 chat_history.json
 weather_report.txt
+week5/models/
+week5/chroma_db*/
+week6/chroma_db*/
+chroma_db/
+chroma_db_day23/
